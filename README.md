@@ -365,19 +365,15 @@ source ~/F1Tenth-Repository/install/setup.bash
 
 Step 3: Launch F1TENTH Simulator Bridge
 ros2 launch ~/Downloads/gym_bridge_launch.py
+
 # Terminal 2) Run ego & opp,opp2,opp3
 source /opt/ros/humble/setup.bash
 cd ~/Downloads
 trap 'kill $(jobs -p) 2>/dev/null' INT TERM
-
 python3 disparity_controllerV2.py --ros-args -r __node:=opp -r /scan:=/opp_racecar/scan -r /drive:=/opp_racecar/drive -p odom_topic:=/opp_racecar/odom -p max_speed:=5.0 &
-
 python3 disparity_controllerV2.py --ros-args -r __node:=opp2 -r /scan:=/opp2/scan -r /drive:=/opp2/drive -p odom_topic:=/opp2/odom -p max_speed:=5.5 &
-
 python3 disparity_controllerV2.py --ros-args -r __node:=opp3 -r /scan:=/opp3/scan -r /drive:=/opp3/drive -p odom_topic:=/opp3/scan -p max_speed:=6.0 &
-
 python3 disparity_controllerV2.py --ros-args -r __node:=ego -r /scan:=/scan -r /drive:=/drive -p odom_topic:=/ego_racecar/odom -p max_speed:=8.0 &
-
 wait
 
 The run ends automatically when `/ego/lap_count` reaches `10`.
@@ -393,14 +389,6 @@ A Shell Script is used to launch four independent ROS 2 vehicle controllers simu
 - OPP3: Opponent vehicle 3.
 
 All vehicles use the same Python controller (`disparity_multiV2.py`) but operate with separate ROS 2 Nodes and Topics.
-
-### 2. Environment Setup
-
-```bash
-source /opt/ros/humble/setup.bash
-source ~/F1Tenth-Repository/install/setup.bash
-cd ~/Downloads
-```
 
 **Explanation:**
 
