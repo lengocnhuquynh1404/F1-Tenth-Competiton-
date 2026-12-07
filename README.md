@@ -370,22 +370,15 @@ source /opt/ros/humble/setup.bash
 cd ~/Downloads
 trap 'kill $(jobs -p) 2>/dev/null' INT TERM
 
-# opp (xe 1)
-python3 disparity_multiV2.py --ros-args -r __node:=opp -p role:=opp -p max_speed:=8.0\
-  -p scan_topic:=/opp_racecar/scan -p odom_topic:=/opp_racecar/odom -p drive_topic:=/opp_racecar/drive &
+python3 disparity_controllerV2.py --ros-args -r __node:=opp -r /scan:=/opp_racecar/scan -r /drive:=/opp_racecar/drive -p odom_topic:=/opp_racecar/odom -p max_speed:=5.0 &
 
-# opp2 (xe 2)
-python3 disparity_multiV2.py --ros-args -r __node:=opp2 -p role:=opp -p max_speed:=8.0 \
-  -p scan_topic:=/opp2/scan -p odom_topic:=/opp2/odom -p drive_topic:=/opp2/drive &
+python3 disparity_controllerV2.py --ros-args -r __node:=opp2 -r /scan:=/opp2/scan -r /drive:=/opp2/drive -p odom_topic:=/opp2/odom -p max_speed:=5.5 &
 
-# opp3 (xe 3)
-python3 disparity_multiV2.py --ros-args -r __node:=opp3 -p role:=opp -p max_speed:=8.0 \
-  -p scan_topic:=/opp3/scan -p odom_topic:=/opp3/odom -p drive_topic:=/opp3/drive &
-    1. 
-# ego
-python3 disparity_multiV2.py --ros-args -r __node:=ego -p role:=ego -p max_speed:=15.0 \
-  -p scan_topic:=/scan -p odom_topic:=/ego_racecar/odom -p drive_topic:=/drive \
-  -p other_odoms:=/opp_racecar/odom,/opp2/odom,/opp3/odom &
+python3 disparity_controllerV2.py --ros-args -r __node:=opp3 -r /scan:=/opp3/scan -r /drive:=/opp3/drive -p odom_topic:=/opp3/scan -p max_speed:=6.0 &
+
+python3 disparity_controllerV2.py --ros-args -r __node:=ego -r /scan:=/scan -r /drive:=/drive -p odom_topic:=/ego_racecar/odom -p max_speed:=8.0 &
+
+wait
 
 The run ends automatically when `/ego/lap_count` reaches `10`.
 ## Multi-Vehicle Controller Launch Script
@@ -415,7 +408,7 @@ cd ~/Downloads
 - `source ~/F1Tenth-Repository/install/setup.bash`: Loads the built F1TENTH workspace packages.
 - `cd ~/Downloads`: Changes the working directory to the location of the controller script.
 
-### 3. Process Management
+### 8.3 Process Management
 
 ```bash
 trap 'kill $(jobs -p) 2>/dev/null' INT TERM
@@ -425,65 +418,39 @@ trap 'kill $(jobs -p) 2>/dev/null' INT TERM
 
 Registers a termination handler to stop background controller processes when the script receives an interrupt or termination signal.
 
-### 4. Launch OPP1
+### 8.4 Launch OPP1
 
 ```bash
-python3 disparity_multiV2.py --ros-args \
--r __node:=opp \
--p role:=opp \
--p max_speed:=8.0 \
--p scan_topic:=/opp_racecar/scan \
--p odom_topic:=/opp_racecar/odom \
--p drive_topic:=/opp_racecar/drive &
+python3 disparity_controllerV2.py --ros-args -r __node:=opp -r /scan:=/opp_racecar/scan -r /drive:=/opp_racecar/drive -p odom_topic:=/opp_racecar/odom -p max_speed:=5.0 &
 ```
-
 **Explanation:**
 
 Starts the first opponent controller with its own ROS 2 Node, LiDAR input, Odometry input and Drive output.
 
-### 5. Launch OPP2
+### 8.5 Launch OPP2
 
 ```bash
-python3 disparity_multiV2.py --ros-args \
--r __node:=opp2 \
--p role:=opp \
--p max_speed:=8.0 \
--p scan_topic:=/opp2/scan \
--p odom_topic:=/opp2/odom \
--p drive_topic:=/opp2/drive &
+python3 disparity_controllerV2.py --ros-args -r __node:=opp2 -r /scan:=/opp2/scan -r /drive:=/opp2/drive -p odom_topic:=/opp2/odom -p max_speed:=5.5 &
 ```
 
 **Explanation:**
 
 Starts the second opponent controller using independent ROS 2 Topics.
 
-### 6. Launch OPP3
+### 8.6 Launch OPP3
 
 ```bash
-python3 disparity_multiV2.py --ros-args \
--r __node:=opp3 \
--p role:=opp \
--p max_speed:=8.0 \
--p scan_topic:=/opp3/scan \
--p odom_topic:=/opp3/odom \
--p drive_topic:=/opp3/drive &
+python3 disparity_controllerV2.py --ros-args -r __node:=opp3 -r /scan:=/opp3/scan -r /drive:=/opp3/drive -p odom_topic:=/opp3/scan -p max_speed:=6.0 &
 ```
 
 **Explanation:**
 
 Starts the third opponent controller, allowing it to operate independently from the other vehicles.
 
-### 7. Launch EGO
+### 8.7 Launch EGO
 
 ```bash
-python3 disparity_multiV2.py --ros-args \
--r __node:=ego \
--p role:=ego \
--p max_speed:=15.0 \
--p scan_topic:=/scan \
--p odom_topic:=/ego_racecar/odom \
--p drive_topic:=/drive \
--p other_odoms:=/opp_racecar/odom,/opp2/odom,/opp3/odom &
+python3 disparity_controllerV2.py --ros-args -r __node:=ego -r /scan:=/scan -r /drive:=/drive -p odom_topic:=/ego_racecar/odom -p max_speed:=8.0 &
 ```
 
 **Explanation:**
@@ -502,7 +469,7 @@ The `other_odoms` parameter provides the controller with the Odometry topic name
 | OPP3 | `opp3` | `/opp3/scan` | `/opp3/odom` | `/opp3/drive` |
 
 The `other_odoms` parameter alone does not implement opponent tracking or coordinated overtaking. These functions require additional logic in the controller.
-## 8.1. Execution Workflow
+## 8.9. Execution Workflow
 
 The recommended execution workflow is:
 
@@ -591,6 +558,7 @@ Opp
 <img width="607" height="285" alt="Screenshot from 2026-12-07 03-38-18" src="https://github.com/user-attachments/assets/7a1eaf04-09c3-42ce-bf9e-2f905ffbbe61" />
 
 Video: (https://youtu.be/2C4cpDuolls?si=H8d5fuBw8XK_HJVu)
+(https://youtu.be/aUJIUX_oFRU)
 - CSV files link : https://drive.google.com/drive/folders/1epVBUELibzTPSohq_N1vT33Jg6VcJ6Cp?usp=drive_link
 
 
