@@ -42,6 +42,7 @@ The objective is to develop an autonomous driving controller capable of navigati
 The robot uses LiDAR measurements to detect nearby obstacles, identify available free-space regions, and calculate appropriate steering and speed commands.
 
 The main goal is to complete **10 consecutive laps without colliding with any of the five static obstacles**.
+<img width="2000" height="2000" alt="Sepang_map_obs" src="https://github.com/user-attachments/assets/ed3db384-97f4-45ae-b390-caabfbe204e2" />
 
 ### Project Objectives
 
