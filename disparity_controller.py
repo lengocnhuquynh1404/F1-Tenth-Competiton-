@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
 """
-F1TENTH V4: Disparity Extender + lap timer (terminal dashboard).
-
-Subscribes: /scan, <odom_topic> (default /ego_racecar/odom)
-Publishes : /drive
-
-Live tuning example:
-  ros2 param set /disparity_controller max_speed 5.0
-"""
 
 import math
 import time
