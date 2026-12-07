@@ -182,7 +182,7 @@ The simulator contains four vehicles:
 | Vehicle | Role | Responsibility |
 |---|---|---|
 | EGO | Main vehicle | Autonomous overtaking and lap completion |
-| OPP1 | Opponent | Maintains its racing trajectory |
+| OPP | Opponent | Maintains its racing trajectory |
 | OPP2 | Opponent | Maintains its racing trajectory |
 | OPP3 | Opponent | Maintains its racing trajectory |
 
