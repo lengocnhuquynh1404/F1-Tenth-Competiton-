@@ -450,10 +450,13 @@ The CSV files are then used to plot trajectories, speeds, and the EGO–OPP dist
 The following evidence should be included in the repository:
 Ego picture
 <img width="610" height="290" alt="Screenshot from 2026-12-07 03-37-30" src="https://github.com/user-attachments/assets/93afea35-b1e5-4b66-adda-5ba126d6997f" />
+
 Opp3
 <img width="606" height="289" alt="Screenshot from 2026-12-07 03-38-07" src="https://github.com/user-attachments/assets/7273c178-459c-4084-a54d-e01f34035bd1" />
+
 Opp2
 <img width="605" height="282" alt="Screenshot from 2026-12-07 03-38-31" src="https://github.com/user-attachments/assets/4fb54137-bcdd-45bb-b0e8-4656575988e4" />
+
 Opp
 <img width="607" height="285" alt="Screenshot from 2026-12-07 03-38-18" src="https://github.com/user-attachments/assets/7a1eaf04-09c3-42ce-bf9e-2f905ffbbe61" />
 
