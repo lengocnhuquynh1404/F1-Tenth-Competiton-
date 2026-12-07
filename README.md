@@ -262,9 +262,9 @@ target_angle = angles[i0 + (lo + hi) // 2]
 
 **Explanation:**
 
-V3.2 selected the direction closest to the forward-facing angle (0 radians) within the chosen gap.
+dynamic_controller selected the direction closest to the forward-facing angle (0 radians) within the chosen gap.
 
-V4 selects the geometric midpoint of the gap instead. This changes the target direction selection strategy and may produce different steering behaviour.
+dynamic_controllerV2 selects the geometric midpoint of the gap instead. This changes the target direction selection strategy and may produce different steering behaviour.
 
 ### 6.4 Added Steering-Based Speed Control
 
@@ -357,22 +357,151 @@ Configuration files:
 
 ```bash
 # 1) Start simulator / track, spawn 1 EGO + 3 OPP with 5 m spacing
-ros2 launch my_pkg multi_car.launch.py use_sim_time:=true
+Step 1: Initialize ROS 2 environment
+source /opt/ros/humble/setup.bash
 
-# 2) Start OPP drivers
-ros2 launch my_pkg opp.launch.py speed:=<2.0>
+Step 2: Initialize F1TENTH workspace
+source ~/F1Tenth-Repository/install/setup.bash
 
-# 3) Start EGO stack (perception, planner, collision guard, controller)
-ros2 launch my_pkg ego.launch.py
+Step 3: Launch F1TENTH Simulator Bridge
+ros2 launch ~/Downloads/gym_bridge_launch.py
+# 2) Run ego & opp,opp2,opp3
+source /opt/ros/humble/setup.bash
+cd ~/Downloads
+trap 'kill $(jobs -p) 2>/dev/null' INT TERM
 
-# 4) Monitor
-ros2 topic echo /ego/lap_count
-ros2 topic echo /ego/overtake_status
-ros2 topic echo /ego/collision
-```
+# opp (xe 1)
+python3 disparity_multiV2.py --ros-args -r __node:=opp -p role:=opp -p max_speed:=8.0\
+  -p scan_topic:=/opp_racecar/scan -p odom_topic:=/opp_racecar/odom -p drive_topic:=/opp_racecar/drive &
+
+# opp2 (xe 2)
+python3 disparity_multiV2.py --ros-args -r __node:=opp2 -p role:=opp -p max_speed:=8.0 \
+  -p scan_topic:=/opp2/scan -p odom_topic:=/opp2/odom -p drive_topic:=/opp2/drive &
+
+# opp3 (xe 3)
+python3 disparity_multiV2.py --ros-args -r __node:=opp3 -p role:=opp -p max_speed:=8.0 \
+  -p scan_topic:=/opp3/scan -p odom_topic:=/opp3/odom -p drive_topic:=/opp3/drive &
+    1. 
+# ego
+python3 disparity_multiV2.py --ros-args -r __node:=ego -p role:=ego -p max_speed:=15.0 \
+  -p scan_topic:=/scan -p odom_topic:=/ego_racecar/odom -p drive_topic:=/drive \
+  -p other_odoms:=/opp_racecar/odom,/opp2/odom,/opp3/odom &
 
 The run ends automatically when `/ego/lap_count` reaches `10`.
+## Multi-Vehicle Controller Launch Script
 
+### 8.1 Overview
+
+A Shell Script is used to launch four independent ROS 2 vehicle controllers simultaneously:
+
+- EGO: Main vehicle.
+- OPP: Opponent vehicle 1.
+- OPP2: Opponent vehicle 2.
+- OPP3: Opponent vehicle 3.
+
+All vehicles use the same Python controller (`disparity_multiV2.py`) but operate with separate ROS 2 Nodes and Topics.
+
+### 2. Environment Setup
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/F1Tenth-Repository/install/setup.bash
+cd ~/Downloads
+```
+
+**Explanation:**
+
+- `source /opt/ros/humble/setup.bash`: Initializes the ROS 2 Humble environment.
+- `source ~/F1Tenth-Repository/install/setup.bash`: Loads the built F1TENTH workspace packages.
+- `cd ~/Downloads`: Changes the working directory to the location of the controller script.
+
+### 3. Process Management
+
+```bash
+trap 'kill $(jobs -p) 2>/dev/null' INT TERM
+```
+
+**Explanation:**
+
+Registers a termination handler to stop background controller processes when the script receives an interrupt or termination signal.
+
+### 4. Launch OPP1
+
+```bash
+python3 disparity_multiV2.py --ros-args \
+-r __node:=opp \
+-p role:=opp \
+-p max_speed:=8.0 \
+-p scan_topic:=/opp_racecar/scan \
+-p odom_topic:=/opp_racecar/odom \
+-p drive_topic:=/opp_racecar/drive &
+```
+
+**Explanation:**
+
+Starts the first opponent controller with its own ROS 2 Node, LiDAR input, Odometry input and Drive output.
+
+### 5. Launch OPP2
+
+```bash
+python3 disparity_multiV2.py --ros-args \
+-r __node:=opp2 \
+-p role:=opp \
+-p max_speed:=8.0 \
+-p scan_topic:=/opp2/scan \
+-p odom_topic:=/opp2/odom \
+-p drive_topic:=/opp2/drive &
+```
+
+**Explanation:**
+
+Starts the second opponent controller using independent ROS 2 Topics.
+
+### 6. Launch OPP3
+
+```bash
+python3 disparity_multiV2.py --ros-args \
+-r __node:=opp3 \
+-p role:=opp \
+-p max_speed:=8.0 \
+-p scan_topic:=/opp3/scan \
+-p odom_topic:=/opp3/odom \
+-p drive_topic:=/opp3/drive &
+```
+
+**Explanation:**
+
+Starts the third opponent controller, allowing it to operate independently from the other vehicles.
+
+### 7. Launch EGO
+
+```bash
+python3 disparity_multiV2.py --ros-args \
+-r __node:=ego \
+-p role:=ego \
+-p max_speed:=15.0 \
+-p scan_topic:=/scan \
+-p odom_topic:=/ego_racecar/odom \
+-p drive_topic:=/drive \
+-p other_odoms:=/opp_racecar/odom,/opp2/odom,/opp3/odom &
+```
+
+**Explanation:**
+
+Starts the main EGO controller.
+
+The `other_odoms` parameter provides the controller with the Odometry topic names of the three opponent vehicles. The controller must implement the corresponding subscriptions and processing logic to use this information.
+
+### 8.8 Multi-Vehicle Topic Configuration
+
+| Vehicle | ROS Node | LiDAR Topic | Odometry Topic | Drive Topic |
+|---|---|---|---|---|
+| EGO | `ego` | `/scan` | `/ego_racecar/odom` | `/drive` |
+| OPP | `opp` | `/opp_racecar/scan` | `/opp_racecar/odom` | `/opp_racecar/drive` |
+| OPP2 | `opp2` | `/opp2/scan` | `/opp2/odom` | `/opp2/drive` |
+| OPP3 | `opp3` | `/opp3/scan` | `/opp3/odom` | `/opp3/drive` |
+
+The `other_odoms` parameter alone does not implement opponent tracking or coordinated overtaking. These functions require additional logic in the controller.
 ## 8.1. Execution Workflow
 
 The recommended execution workflow is:
@@ -438,16 +567,27 @@ Usage: `python3 scripts/bag_to_csv.py data/bags/challenge2_run01 /ego/odom /opp1
 The CSV files are then used to plot trajectories, speeds, and the EGO–OPP distance over time.
 
 ## 10. Testing and Results
-
+| Evaluation Metric | Result | Status |
+|---|:---:|:---:|
+| **Test 1: 10 Consecutive Laps Without Collisions** | **10/10** | ✅ Completed & Verified |
+| **Test 2: One **EGO** car must overtake **three OPP** cars and complete **10 consecutive laps with zero collisions** |  | ✅ Completed |
+| **Average Lap Time Of Ego** | 62.54| ✅Verified |
+| **Overall Status** | — | ✅ Completed |
 
 ## 10.1. Experimental Evidence
 
 The following evidence should be included in the repository:
+
 Ego picture
 <img width="610" height="290" alt="Screenshot from 2026-12-07 03-37-30" src="https://github.com/user-attachments/assets/93afea35-b1e5-4b66-adda-5ba126d6997f" />
-Opp
+
+Opp3
 <img width="606" height="289" alt="Screenshot from 2026-12-07 03-38-07" src="https://github.com/user-attachments/assets/7273c178-459c-4084-a54d-e01f34035bd1" />
+
+Opp2
 <img width="605" height="282" alt="Screenshot from 2026-12-07 03-38-31" src="https://github.com/user-attachments/assets/4fb54137-bcdd-45bb-b0e8-4656575988e4" />
+
+Opp
 <img width="607" height="285" alt="Screenshot from 2026-12-07 03-38-18" src="https://github.com/user-attachments/assets/7a1eaf04-09c3-42ce-bf9e-2f905ffbbe61" />
 
 Video: (https://youtu.be/2C4cpDuolls?si=H8d5fuBw8XK_HJVu)
