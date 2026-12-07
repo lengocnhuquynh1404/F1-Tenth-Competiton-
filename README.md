@@ -356,7 +356,7 @@ Configuration files:
 ## 8. How to Run
 
 ```bash
-# 1) Start simulator / track, spawn 1 EGO + 3 OPP with 5 m spacing
+# Terminal 1) Start simulator / track, spawn 1 EGO + 3 OPP with 5 m spacing
 Step 1: Initialize ROS 2 environment
 source /opt/ros/humble/setup.bash
 
@@ -365,7 +365,7 @@ source ~/F1Tenth-Repository/install/setup.bash
 
 Step 3: Launch F1TENTH Simulator Bridge
 ros2 launch ~/Downloads/gym_bridge_launch.py
-# 2) Run ego & opp,opp2,opp3
+# Terminal 2) Run ego & opp,opp2,opp3
 source /opt/ros/humble/setup.bash
 cd ~/Downloads
 trap 'kill $(jobs -p) 2>/dev/null' INT TERM
