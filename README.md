@@ -326,65 +326,16 @@ The CSV files are then used to plot trajectories, speeds, and the EGO–OPP dist
 
 ## 10. Testing and Results
 
-| Run | Laps completed | OPP overtaken | Collisions | Min distance (m) | Avg lap time (s) | Result |
-|---|---|---|---|---|---|---|
-| 1 | `<10/10>` | `<3/3>` | `<0>` | `<0.xx>` | `<xx.x>` | `<Pass>` |
-| 2 | | | | | | |
-| 3 | | | | | | |
 
-Pass criteria: initial gaps equal 5 m, all 3 OPP overtaken, 10 consecutive laps, no collision.
-
-Add to `docs/`:
-- Trajectory plot of EGO and the three OPP cars.
-- Plot of `min_distance` over time (must stay above the collision threshold).
-- Short demo video / GIF of an overtaking sequence.
-- Links to the full rosbags (see `data/README.md`).
-## 10.1. Performance Metrics
-
-The following metrics should be used to evaluate the system:
-
-| Metric | Description | Target |
-|---|---|---|
-| Lap completion | Number of completed EGO laps | 10 |
-| Overtaking count | Number of opponents passed | 3 |
-| Collision count | Number of collisions | 0 |
-| Initial spacing | Distance between consecutive cars | 5 m |
-| Average lap time | Average time required per lap | Record actual value |
-| Minimum separation | Minimum measured distance between vehicles | Record actual value |
-| Controller stability | Ability to maintain stable navigation | No uncontrolled behaviour |
-
-## 10.2. Known Limitations
-
-The system may be affected by:
-
-- LiDAR measurement noise.
-- Delayed sensor information.
-- Limited free space during overtaking.
-- Sudden changes in opponent trajectories.
-- ROS 2 topic configuration errors.
-- Controller conflicts between vehicles.
-
-These limitations should be considered when tuning the controller and evaluating the final results.
-
-## 10.3. Future Improvements
-
-Potential improvements include:
-
-- More accurate relative-position and velocity estimation.
-- Adaptive overtaking-side selection.
-- Improved speed control during overtaking.
-- Better coordination between EGO and OPP vehicles.
-- More robust obstacle detection.
-- Automated performance analysis from ROS 2 Bag data.
-
-## 10.4. Experimental Evidence
+## 10.1. Experimental Evidence
 
 The following evidence should be included in the repository:
+<img width="610" height="290" alt="Screenshot from 2026-12-07 03-37-30" src="https://github.com/user-attachments/assets/93afea35-b1e5-4b66-adda-5ba126d6997f" />
+<img width="606" height="289" alt="Screenshot from 2026-12-07 03-38-07" src="https://github.com/user-attachments/assets/7273c178-459c-4084-a54d-e01f34035bd1" />
+<img width="605" height="282" alt="Screenshot from 2026-12-07 03-38-31" src="https://github.com/user-attachments/assets/4fb54137-bcdd-45bb-b0e8-4656575988e4" />
+<img width="607" height="285" alt="Screenshot from 2026-12-07 03-38-18" src="https://github.com/user-attachments/assets/7a1eaf04-09c3-42ce-bf9e-2f905ffbbe61" />
 
-- Screenshot of the simulator showing all four vehicles.
-- Screenshot or video showing EGO overtaking all three OPP vehicles.
-- Lap completion log showing 10 consecutive laps.
-- CSV files containing vehicle odometry.
-- Trajectory plots for all four vehicles.
-- Evidence confirming zero collisions.
+Video: (https://youtu.be/2C4cpDuolls?si=H8d5fuBw8XK_HJVu)
+- CSV files link : https://drive.google.com/drive/folders/1epVBUELibzTPSohq_N1vT33Jg6VcJ6Cp?usp=drive_link
+
 
