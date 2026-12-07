@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""
-F1TENTH V3.2: Disparity Extender + lap timer (stable 10-lap + straight-line hold).
-
-Subscribes: /scan, <odom_topic> (default /ego_racecar/odom)
-Publishes : /drive
-
-Live tuning example:
-  ros2 param set /disparity_controller max_speed 8.0
-"""
 
 import math
 import time
