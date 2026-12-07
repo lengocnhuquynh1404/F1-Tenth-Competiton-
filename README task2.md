@@ -579,7 +579,7 @@ The CSV files are then used to plot trajectories, speeds, and the EGO–OPP dist
 |---|:---:|:---:|
 | **Test 1: 10 Consecutive Laps Without Collisions** | **10/10** | ✅ Completed & Verified |
 | **Test 2: One **EGO** car must overtake **three OPP** cars and complete **10 consecutive laps with zero collisions** |  | ✅ Completed |
-| **Average Lap Time** | | ✅Verified |
+| **Average Lap Time Of Ego** | 62.54| ✅Verified |
 | **Overall Status** | — | ✅ Completed |
 
 ## 10.1. Experimental Evidence
