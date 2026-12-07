@@ -209,18 +209,131 @@ The EGO controller should consider:
 
 If an overtaking maneuver cannot be completed safely, the controller should prioritize maintaining a safe driving condition rather than forcing the maneuver.
 
-## 6. Collision Avoidance
+## 6 Key Code Improvements (V3.2 → V4)
+### 6.1 Configurable ROS 2 Topics – Multi-Car Support
 
-Three layers run in parallel; the safest command always wins.
+```python
+DEFAULTS = {
+    'scan_topic': '/scan',
+    'drive_topic': '/drive',
+    'label': 'ego',
+    'odom_topic': '/ego_racecar/odom',
+}
+```
 
-1. **Planning layer:** the lateral offset keeps at least `<safety_margin>` m from each OPP (car size + margin).
-2. **TTC layer:** `TTC = distance / closing_speed`. If `TTC < <ttc_warn>` s the EGO slows down proportionally.
-3. **Emergency layer:** if `TTC < <ttc_stop>` s, or the LiDAR sees an object closer than `<d_stop>` m in the driving cone, the
-   speed is set to 0 and the planner returns to `FOLLOW`.
+**Explanation:**
 
-A collision is flagged when `min_distance < <collision_dist>` m, and it is published on `/ego/collision`.
-A valid run requires this flag to stay `false` for all 10 laps.
+Replaced fixed topic configuration with ROS 2 parameters. Each vehicle can now use its own LiDAR, Odometry and Drive topics.
 
+This allows the same controller file to run independently for EGO, OPP1, OPP2 and OPP3.
+
+### 6.2 Vehicle Identification and Monitoring
+
+```python
+self.label = str(self.get_parameter('label').value)
+
+def log(self, msg):
+    print(f"[{self.label}] {msg}", flush=True)
+```
+
+**Explanation:**
+
+Introduced vehicle labels to distinguish terminal messages from different controller instances. This makes multi-vehicle monitoring easier.
+
+### 6.3 Improved Gap Target Selection
+
+**V3.2:**
+
+```python
+cand_idx = np.arange(lo, hi + 1)
+
+best_rel = cand_idx[
+    np.argmin(np.abs(angles[i0 + cand_idx]))
+]
+
+target_angle = angles[i0 + best_rel]
+```
+
+**V4:**
+
+```python
+target_angle = angles[i0 + (lo + hi) // 2]
+```
+
+**Explanation:**
+
+V3.2 selected the direction closest to the forward-facing angle (0 radians) within the chosen gap.
+
+V4 selects the geometric midpoint of the gap instead. This changes the target direction selection strategy and may produce different steering behaviour.
+
+### 6.4 Added Steering-Based Speed Control
+
+```python
+v_steer = self.max_speed * (
+    1.0 - self.steer_speed_drop *
+    min(1.0, abs(steering) / self.max_steering)
+)
+```
+
+**Explanation:**
+
+Introduced an additional speed limit based on steering angle.
+
+When the steering angle increases, the allowed speed decreases. This helps reduce speed during sharper turns.
+
+### 6.5 Updated Final Speed Calculation
+
+**V3.2:**
+
+```python
+speed = min(
+    self.max_speed,
+    v_lat,
+    v_brake,
+    v_front
+)
+```
+
+**V4:**
+
+```python
+speed = min(
+    self.max_speed,
+    v_lat,
+    v_brake,
+    v_front,
+    v_steer
+)
+```
+
+**Explanation:**
+
+V4 adds `v_steer` to the existing speed constraints. The controller selects the lowest permitted speed among maximum speed, curvature, obstacle distance, front-obstacle braking and steering angle.
+
+### 6.6 Added Lap Timing Completion State
+
+```python
+self.timing_over = True
+```
+
+**Explanation:**
+
+Introduced a separate state to indicate that lap timing has finished.
+
+Unlike V3.2, which stops the vehicle after reaching the target lap count by default, V4 can finish timing while allowing the vehicle to continue driving. Automatic stopping remains configurable through `stop_after_laps`.
+
+---
+
+### Summary
+
+The main improvements in V4 are:
+1. Configurable ROS 2 topics for multiple vehicle instances.
+2. Individual vehicle identification and terminal monitoring.
+3. Modified gap target selection.
+4. Additional steering-based speed control.
+5. More comprehensive speed planning.
+6. Separate lap-timing completion and vehicle-stopping logic.
+   
 ## 7. Installation and Configuration
 
 Requirements: Ubuntu `<22.04/24.04>`, ROS 2 `<Humble/Jazzy>`, Python 3, `colcon`, Git LFS.
