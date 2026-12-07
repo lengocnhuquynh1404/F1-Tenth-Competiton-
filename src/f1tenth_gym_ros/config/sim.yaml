@@ -1,0 +1,10 @@
+# Scaffold configuration only. Match the keys to the bridge version installed
+# in your workspace before launching the simulator.
+bridge:
+  ros__parameters:
+    num_agent: 4
+    map_path: "UPDATE_TO_YOUR_MAP_PATH"
+    map_img_ext: ".png"
+    # Configure vehicle initial poses in the bridge-specific format.
+    # Desired formation (approximately 5 m between consecutive cars):
+    # OPP3 -> OPP2 -> OPP -> EGO (EGO starts at the rear).
