@@ -225,7 +225,7 @@ DEFAULTS = {
 
 Replaced fixed topic configuration with ROS 2 parameters. Each vehicle can now use its own LiDAR, Odometry and Drive topics.
 
-This allows the same controller file to run independently for EGO, OPP1, OPP2 and OPP3.
+This allows the same controller file to run independently for EGO, OPP, OPP2 and OPP3.
 
 ### 6.2 Vehicle Identification and Monitoring
 
@@ -242,7 +242,7 @@ Introduced vehicle labels to distinguish terminal messages from different contro
 
 ### 6.3 Improved Gap Target Selection
 
-**V3.2:**
+**dynamic_controller:**
 
 ```python
 cand_idx = np.arange(lo, hi + 1)
@@ -254,7 +254,7 @@ best_rel = cand_idx[
 target_angle = angles[i0 + best_rel]
 ```
 
-**V4:**
+**dynamic_controllerV2:**
 
 ```python
 target_angle = angles[i0 + (lo + hi) // 2]
@@ -283,7 +283,7 @@ When the steering angle increases, the allowed speed decreases. This helps reduc
 
 ### 6.5 Updated Final Speed Calculation
 
-**V3.2:**
+**dynamic_controller:**
 
 ```python
 speed = min(
@@ -294,7 +294,7 @@ speed = min(
 )
 ```
 
-**V4:**
+**dynamic_controllerV2:**
 
 ```python
 speed = min(
@@ -308,7 +308,7 @@ speed = min(
 
 **Explanation:**
 
-V4 adds `v_steer` to the existing speed constraints. The controller selects the lowest permitted speed among maximum speed, curvature, obstacle distance, front-obstacle braking and steering angle.
+dynamic_controllerV2 adds `v_steer` to the existing speed constraints. The controller selects the lowest permitted speed among maximum speed, curvature, obstacle distance, front-obstacle braking and steering angle.
 
 ### 6.6 Added Lap Timing Completion State
 
@@ -320,13 +320,13 @@ self.timing_over = True
 
 Introduced a separate state to indicate that lap timing has finished.
 
-Unlike V3.2, which stops the vehicle after reaching the target lap count by default, V4 can finish timing while allowing the vehicle to continue driving. Automatic stopping remains configurable through `stop_after_laps`.
+Unlike dynamic_controller, which stops the vehicle after reaching the target lap count by default, V4 can finish timing while allowing the vehicle to continue driving. Automatic stopping remains configurable through `stop_after_laps`.
 
 ---
 
 ### Summary
 
-The main improvements in V4 are:
+The main improvements in dynamic_controllerV2 are:
 1. Configurable ROS 2 topics for multiple vehicle instances.
 2. Individual vehicle identification and terminal monitoring.
 3. Modified gap target selection.
@@ -443,7 +443,9 @@ The CSV files are then used to plot trajectories, speeds, and the EGO–OPP dist
 ## 10.1. Experimental Evidence
 
 The following evidence should be included in the repository:
+Ego picture
 <img width="610" height="290" alt="Screenshot from 2026-12-07 03-37-30" src="https://github.com/user-attachments/assets/93afea35-b1e5-4b66-adda-5ba126d6997f" />
+Opp
 <img width="606" height="289" alt="Screenshot from 2026-12-07 03-38-07" src="https://github.com/user-attachments/assets/7273c178-459c-4084-a54d-e01f34035bd1" />
 <img width="605" height="282" alt="Screenshot from 2026-12-07 03-38-31" src="https://github.com/user-attachments/assets/4fb54137-bcdd-45bb-b0e8-4656575988e4" />
 <img width="607" height="285" alt="Screenshot from 2026-12-07 03-38-18" src="https://github.com/user-attachments/assets/7a1eaf04-09c3-42ce-bf9e-2f905ffbbe61" />
