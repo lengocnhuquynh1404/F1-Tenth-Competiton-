@@ -1,103 +1,456 @@
-# F1Tenth Competition Project
+# Multi-Car Dynamic Overtaking – Challenge 2 (ROS 2)
 
-ROS 2 controller project for the F1Tenth simulator. The project is organized around the assignment's two challenges and the required ROS 2 bag recording workflow.
+> One **EGO** car must overtake **three OPP** cars and complete **10 consecutive laps with zero collisions**.
+> Items in `<angle brackets>` are placeholders: replace them with your own values.
 
-## Assignment requirements
+![demo](docs/demo.gif)
 
-### Challenge 1 — Static Obstacle Challenge
-- Add **5 static obstacles** to the assigned track.
-- The robot must complete **10 consecutive laps**.
-- **No collision** with any obstacle is allowed.
-- Controller: the algorithm developed in the first part (LiDAR-based obstacle avoidance / Disparity Extender).
+## Table of Contents
+1. [Project Overview](#1-project-overview)
+2. [Challenge 2 Requirements](#2-challenge-2-requirements)
+3. [System Architecture](#3-system-architecture)
+4. [Multi-Car Communication](#4-multi-car-communication)
+5. [Dynamic Overtaking Algorithm](#5-dynamic-overtaking-algorithm)
+6. [Collision Avoidance](#6-collision-avoidance)
+7. [Installation and Configuration](#7-installation-and-configuration)
+8. [How to Run](#8-how-to-run)
+9. [ROS 2 Bag Recording and CSV Conversion](#9-ros-2-bag-recording-and-csv-conversion)
+10. [Testing and Results](#10-testing-and-results)
 
-### Challenge 2 — Dynamic Obstacle Challenge (Robot Overtaking)
-- Run **4 robots total**: the original EGO robot and **3 additional OPP robots**.
-- Place the robots consecutively, with **5 meters between each neighboring robot**.
-- The original EGO robot must start **behind all three OPP robots**.
-- EGO must overtake the robots, treating them as dynamic obstacles.
-- EGO and OPP robots must use algorithms developed during the first part of the project.
-- All robots must complete **10 consecutive laps without collisions** on the assigned track.
+---
 
-Formation at the start (front to rear):
+## 1. Project Overview
 
-```text
-Direction of travel ──►
-[OPP3] ── 5 m ── [OPP2] ── 5 m ── [OPP1] ── 5 m ── [EGO]
+This project implements an autonomous multi-car racing scenario in ROS 2 (`<Humble/Jazzy>`) on `<simulator / real track>`.
+Four vehicles share one track: the **EGO** car runs our overtaking planner, while three **OPP** (opponent) cars drive
+at fixed or slightly varying speeds. The EGO car must pass all opponents safely and keep racing until 10 laps are done.
+
+Main contributions:
+- A multi-car setup with isolated namespaces (`/ego`, `/opp1`, `/opp2`, `/opp3`).
+- A dynamic overtaking planner based on a state machine and a lateral-offset path.
+- A layered collision-avoidance module (time-to-collision + emergency brake).
+- Automatic rosbag recording and CSV export for analysis.
+
+## 2. Challenge 2 Requirements
+
+| # | Requirement | How it is verified |
+|---|---|---|
+| R1 | 1 EGO car and 3 OPP cars on the same track | Launch file spawns 4 cars (`ego`, `opp1`, `opp2`, `opp3`) |
+| R2 | Initial gap between consecutive cars is **5 m** | Start poses logged in `/<car>/odom`; checked by `scripts/check_start_gap.py` |
+| R3 | EGO must overtake **all 3** OPP cars | Overtake events recorded in `/ego/overtake_status` and in the CSV |
+| R4 | Complete **10 consecutive laps** | Lap counter node publishes `/ego/lap_count` |
+| R5 | **No collision** during the whole run | Collision flag stays `false`; minimum distance in CSV is above `<safety_margin>` m |
+
+Initial layout (front to back, 5 m between neighbouring cars):
+
+```
+ start line ──►
+ [OPP3] ──5 m── [OPP2] ──5 m── [OPP1] ──5 m── [EGO]
 ```
 
-> The 5 m requirement is the distance between consecutive cars; verify actual initial poses using odometry in the simulator.
+## 3. System Architecture
 
-## Project layout
+```
+                 ┌────────────────────────── per car (namespace) ──────────────────────────┐
+ Sensors         │  /scan, /odom                                                           │
+ (LiDAR, odom) ─►│  ┌────────────┐   ┌──────────────┐   ┌───────────────┐   ┌───────────┐ │
+                 │  │ Perception │──►│  Overtaking  │──►│   Collision   │──►│  Control  │─┼─► /drive
+ Other cars' ───►│  │ (opp track)│   │  Planner     │   │   Avoidance   │   │ (pure     │ │
+ /odom           │  └────────────┘   │ (state mach.)│   │ (TTC, brake)  │   │ pursuit)  │ │
+                 │                   └──────────────┘   └───────────────┘   └───────────┘ │
+                 └──────────────────────────────────────────────────────────────────────────┘
+                              Lap counter  ·  Rosbag recorder  ·  Logger
+```
+
+| Package / node | Role |
+|---|---|
+| `my_pkg/opp_driver` | Drives each OPP car at a constant speed along the centerline |
+| `my_pkg/perception` | Estimates positions and speeds of the other cars from `/odom` (and `/scan`) |
+| `my_pkg/overtake_planner` | State machine and lateral-offset path generation |
+| `my_pkg/collision_guard` | Computes TTC and overrides the drive command if needed |
+| `my_pkg/controller` | Path tracking (`<pure pursuit / Stanley>`) |
+| `my_pkg/lap_counter` | Counts laps by crossing the start line |
+## 3.1. Project Structure
+
+The repository is organized to separate controller implementations, launch scripts, recorded data, and evaluation results.
 
 ```text
-F1-Tenth-Competiton-/
+F1TENTH-Challenge-2/
+│
 ├── README.md
-├── README task2.md             # Existing Task-2 notes/design
+│
 ├── controllers/
-│   ├── integrated_controller.py
 │   ├── ego_controller.py
 │   └── opp_controller.py
+│
 ├── launch/
 │   └── run_all_cars.sh
+│
+├── scripts/
+│   ├── bag_to_csv.py
+│   └── check_start_gap.py
+│
 ├── config/
 │   ├── params.yaml
 │   └── start_poses.yaml
-├── scripts/
-│   ├── record_bag.sh
-│   └── check_start_gap.py
+│
 ├── data/
 │   └── bags/
+│
 ├── results/
-│   ├── logs/
-│   └── plots/
+│   ├── plots/
+│   └── logs/
+│
 └── docs/
-    └── ROSBAG_GUIDE.md
+    ├── system_architecture.md
+    └── demo/
 ```
 
-Some paths above are planned scaffold locations; add the controller, launch, and configuration files used by your simulator/package there.
 
-## Run and evaluate
+## 4. Multi-Car Communication
 
-1. Start the F1Tenth simulator and load the assigned track.
-2. For Challenge 1, configure the track with five static obstacles and run the controller for ten consecutive laps.
-3. For Challenge 2, spawn three OPP robots and the EGO robot in the required 5 m formation, with EGO at the rear.
-4. Verify lap count and collision-free behavior for all cars.
-5. Record the experiment with ROS 2 bag (instructions below).
-6. Keep logs, plots, and bag recordings under `results/` and `data/bags/` respectively.
+All cars run in the same ROS 2 graph (same `ROS_DOMAIN_ID=<id>`) and are separated by namespaces.
 
-## ROS 2 bag recording
+| Topic | Type | Direction | Purpose |
+|---|---|---|---|
+| `/<car>/odom` | `nav_msgs/Odometry` | pub | Pose and velocity of each car |
+| `/<car>/scan` | `sensor_msgs/LaserScan` | pub | LiDAR scan (EGO uses it for obstacles) |
+| `/<car>/drive` | `ackermann_msgs/AckermannDriveStamped` | sub | Speed and steering command |
+| `/ego/overtake_status` | `std_msgs/String` | pub | Current state and target OPP |
+| `/ego/lap_count` | `std_msgs/Int32` | pub | Completed laps |
+| `/ego/min_distance` | `std_msgs/Float32` | pub | Smallest distance to any OPP |
+| `/ego/collision` | `std_msgs/Bool` | pub | `true` if a collision is detected |
 
-Record all active topics:
+EGO subscribes to `/opp1/odom`, `/opp2/odom`, `/opp3/odom` to know where every opponent is, and uses
+`/ego/scan` as a second source for safety.
+
+## 5. Dynamic Overtaking Algorithm
+
+The planner is a finite state machine:
+
+```
+ FOLLOW ──(gap < d_follow and side free)──► PREPARE ──► OVERTAKE ──(passed by d_clear)──► MERGE ──► FOLLOW / FREE_RUN
+    ▲                                           │                                          │
+    └────────────(side blocked → abort)─────────┘                                          └─ next OPP or free run
+```
+
+| State | Behaviour |
+|---|---|
+| `FREE_RUN` | No OPP ahead within `<d_detect>` m. Follow the centerline at `v_max`. |
+| `FOLLOW` | Keep a safe gap behind the target OPP, match its speed. |
+| `PREPARE` | Check that the adjacent lane is free for `<t_check>` s and that there is enough straight length. |
+| `OVERTAKE` | Shift laterally by `<offset>` m (smooth curve), accelerate, pass the target. |
+| `MERGE` | After the EGO is `<d_clear>` m ahead, return to the centerline smoothly. |
+
+Key points:
+- **Lateral offset path:** the reference path is the centerline shifted by `offset(s)`, a smooth (cosine/quintic) function of
+  the distance along the track, so steering stays continuous.
+- **Side selection:** choose the side with more free space from the LiDAR scan.
+- **Multiple opponents:** overtake the nearest one first, then re-target the next one. The overtake is recorded when
+  the EGO's longitudinal position (`s`) is larger than the OPP's by `d_clear`.
+- **Abort rule:** if the side becomes blocked or TTC drops below the threshold, return to `FOLLOW`.
+
+Parameters (`config/params.yaml`):
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `v_max` | `<3.0>` m/s | EGO maximum speed |
+| `d_detect` | `<8.0>` m | Detection distance |
+| `d_follow` | `<2.5>` m | Distance to start considering an overtake |
+| `offset` | `<0.6>` m | Lateral shift during overtaking |
+| `d_clear` | `<1.5>` m | Gap needed before merging back |
+## 5.1. EGO Priority and Overtaking Strategy
+
+The EGO vehicle is the primary vehicle responsible for completing the overtaking challenge.
+
+The control strategy should prioritize the EGO vehicle when it encounters an obstacle at the same time as an opponent vehicle.
+
+The intended priority policy is:
+
+1. EGO maintains its autonomous navigation and overtaking objective.
+2. Opponent vehicles should avoid interfering with the EGO vehicle's overtaking trajectory.
+3. EGO evaluates the available driving space before selecting an overtaking direction.
+4. If the selected side becomes unsafe, EGO reduces speed or postpones the overtaking maneuver.
+5. After passing an opponent, EGO returns smoothly to its normal racing trajectory.
+
+This priority policy is intended to reduce unnecessary conflicts between vehicles while maintaining safe navigation.
+
+## 5.2. Multi-Vehicle Control
+
+The simulator contains four vehicles:
+
+| Vehicle | Role | Responsibility |
+|---|---|---|
+| EGO | Main vehicle | Autonomous overtaking and lap completion |
+| OPP | Opponent | Maintains its racing trajectory |
+| OPP2 | Opponent | Maintains its racing trajectory |
+| OPP3 | Opponent | Maintains its racing trajectory |
+
+Each vehicle must receive the correct control commands.
+
+The controller configuration must ensure that:
+
+- The EGO controller publishes commands only to the EGO vehicle.
+- Each OPP controller publishes commands only to its assigned vehicle.
+- Sensor data is associated with the correct vehicle.
+- No two controllers unintentionally publish commands to the same drive topic.
+
+## 5.3. Safety and Recovery Behaviour
+
+Safe navigation is essential throughout the 10-lap challenge.
+
+The EGO controller should consider:
+
+- Front obstacle distance.
+- Available free space on both sides.
+- Relative position of opponent vehicles.
+- Safe overtaking and merging conditions.
+- Speed reduction when the available driving space becomes insufficient.
+
+If an overtaking maneuver cannot be completed safely, the controller should prioritize maintaining a safe driving condition rather than forcing the maneuver.
+
+## 6 Key Code Improvements (V3.2 → V4)
+### 6.1 Configurable ROS 2 Topics – Multi-Car Support
+
+```python
+DEFAULTS = {
+    'scan_topic': '/scan',
+    'drive_topic': '/drive',
+    'label': 'ego',
+    'odom_topic': '/ego_racecar/odom',
+}
+```
+
+**Explanation:**
+
+Replaced fixed topic configuration with ROS 2 parameters. Each vehicle can now use its own LiDAR, Odometry and Drive topics.
+
+This allows the same controller file to run independently for EGO, OPP, OPP2 and OPP3.
+
+### 6.2 Vehicle Identification and Monitoring
+
+```python
+self.label = str(self.get_parameter('label').value)
+
+def log(self, msg):
+    print(f"[{self.label}] {msg}", flush=True)
+```
+
+**Explanation:**
+
+Introduced vehicle labels to distinguish terminal messages from different controller instances. This makes multi-vehicle monitoring easier.
+
+### 6.3 Improved Gap Target Selection
+
+**dynamic_controller:**
+
+```python
+cand_idx = np.arange(lo, hi + 1)
+
+best_rel = cand_idx[
+    np.argmin(np.abs(angles[i0 + cand_idx]))
+]
+
+target_angle = angles[i0 + best_rel]
+```
+
+**dynamic_controllerV2:**
+
+```python
+target_angle = angles[i0 + (lo + hi) // 2]
+```
+
+**Explanation:**
+
+V3.2 selected the direction closest to the forward-facing angle (0 radians) within the chosen gap.
+
+V4 selects the geometric midpoint of the gap instead. This changes the target direction selection strategy and may produce different steering behaviour.
+
+### 6.4 Added Steering-Based Speed Control
+
+```python
+v_steer = self.max_speed * (
+    1.0 - self.steer_speed_drop *
+    min(1.0, abs(steering) / self.max_steering)
+)
+```
+
+**Explanation:**
+
+Introduced an additional speed limit based on steering angle.
+
+When the steering angle increases, the allowed speed decreases. This helps reduce speed during sharper turns.
+
+### 6.5 Updated Final Speed Calculation
+
+**dynamic_controller:**
+
+```python
+speed = min(
+    self.max_speed,
+    v_lat,
+    v_brake,
+    v_front
+)
+```
+
+**dynamic_controllerV2:**
+
+```python
+speed = min(
+    self.max_speed,
+    v_lat,
+    v_brake,
+    v_front,
+    v_steer
+)
+```
+
+**Explanation:**
+
+dynamic_controllerV2 adds `v_steer` to the existing speed constraints. The controller selects the lowest permitted speed among maximum speed, curvature, obstacle distance, front-obstacle braking and steering angle.
+
+### 6.6 Added Lap Timing Completion State
+
+```python
+self.timing_over = True
+```
+
+**Explanation:**
+
+Introduced a separate state to indicate that lap timing has finished.
+
+Unlike dynamic_controller, which stops the vehicle after reaching the target lap count by default, V4 can finish timing while allowing the vehicle to continue driving. Automatic stopping remains configurable through `stop_after_laps`.
+
+---
+
+### Summary
+
+The main improvements in dynamic_controllerV2 are:
+1. Configurable ROS 2 topics for multiple vehicle instances.
+2. Individual vehicle identification and terminal monitoring.
+3. Modified gap target selection.
+4. Additional steering-based speed control.
+5. More comprehensive speed planning.
+6. Separate lap-timing completion and vehicle-stopping logic.
+   
+## 7. Installation and Configuration
+
+Requirements: Ubuntu `<22.04/24.04>`, ROS 2 `<Humble/Jazzy>`, Python 3, `colcon`, Git LFS.
 
 ```bash
-mkdir -p data/bags
-cd data/bags
-ros2 bag record -a -o f1tenth_run_01
+sudo apt install ros-$ROS_DISTRO-ackermann-msgs ros-$ROS_DISTRO-rosbag2-storage-mcap git-lfs
+mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
+git clone https://github.com/<user>/ros2-project.git
+cd ~/ros2_ws
+rosdep install --from-paths src -y --ignore-src
+colcon build --symlink-install
+source install/setup.bash
+export ROS_DOMAIN_ID=<id>
 ```
 
-Stop recording with **Ctrl+C**. Inspect, replay, and slow playback:
+Configuration files:
+- `src/my_pkg/config/params.yaml`: planner, controller and safety parameters.
+- `src/my_pkg/config/start_poses.yaml`: start pose of each car (5 m spacing).
+
+## 8. How to Run
 
 ```bash
-ros2 bag info f1tenth_run_01
-ros2 bag play f1tenth_run_01
-ros2 bag play f1tenth_run_01 --rate 0.5
+# 1) Start simulator / track, spawn 1 EGO + 3 OPP with 5 m spacing
+ros2 launch my_pkg multi_car.launch.py use_sim_time:=true
+
+# 2) Start OPP drivers
+ros2 launch my_pkg opp.launch.py speed:=<2.0>
+
+# 3) Start EGO stack (perception, planner, collision guard, controller)
+ros2 launch my_pkg ego.launch.py
+
+# 4) Monitor
+ros2 topic echo /ego/lap_count
+ros2 topic echo /ego/overtake_status
+ros2 topic echo /ego/collision
 ```
 
-More details: [docs/ROSBAG_GUIDE.md](docs/ROSBAG_GUIDE.md).
+The run ends automatically when `/ego/lap_count` reaches `10`.
 
-## Requirements / environment
+## 8.1. Execution Workflow
 
-- ROS 2 installation compatible with the F1Tenth simulator and your workspace.
-- F1Tenth simulator, assigned map/track, and required ROS 2 message packages.
-- Ensure all robot topics/namespaces match your launch and controller configuration.
+The recommended execution workflow is:
 
-## Submission checklist
+1. Build and source the ROS 2 workspace.
+2. Launch the F1TENTH simulator.
+3. Verify that all four vehicles are spawned correctly.
+4. Check the ROS 2 topics for each vehicle.
+5. Start the opponent controllers.
+6. Start the EGO controller.
+7. Monitor vehicle movement and overtaking behaviour.
+8. Record the simulation using ROS 2 Bag.
+9. Convert recorded data into CSV files.
+10. Evaluate the final racing performance.
 
-- [ ] Challenge 1: five static obstacles configured.
-- [ ] Challenge 1: ten consecutive laps with zero collisions.
-- [ ] Challenge 2: four robots launched; EGO starts behind the three OPP robots.
-- [ ] Challenge 2: 5 m spacing between consecutive initial robot poses verified.
-- [ ] Challenge 2: EGO overtakes the three dynamic obstacles.
-- [ ] All robots complete ten consecutive laps without collisions.
-- [ ] ROS 2 bag recorded, saved, and verified with `ros2 bag info`.
-- [ ] Include experiment logs / results.
+
+## 9. ROS 2 Bag Recording and CSV Conversion
+
+Record all important topics (MCAP format):
+
+```bash
+ros2 bag record -o data/bags/challenge2_run01 --storage mcap \
+  /ego/odom /opp1/odom /opp2/odom /opp3/odom \
+  /ego/drive /ego/scan /ego/overtake_status /ego/lap_count /ego/min_distance /ego/collision /tf
+```
+
+Inspect and replay:
+
+```bash
+ros2 bag info data/bags/challenge2_run01
+ros2 bag play data/bags/challenge2_run01 --clock
+```
+
+Convert odometry topics to CSV (`scripts/bag_to_csv.py`):
+
+```python
+import csv, sys
+import rosbag2_py
+from rclpy.serialization import deserialize_message
+from rosidl_runtime_py.utilities import get_message
+
+bag, topic_list = sys.argv[1], sys.argv[2:]          # e.g. /ego/odom /opp1/odom
+reader = rosbag2_py.SequentialReader()
+reader.open(rosbag2_py.StorageOptions(uri=bag, storage_id='mcap'),
+            rosbag2_py.ConverterOptions('', ''))
+types = {t.name: t.type for t in reader.get_all_topics_and_types()}
+files = {t: open(t.strip('/').replace('/', '_') + '.csv', 'w', newline='') for t in topic_list}
+writers = {t: csv.writer(f) for t, f in files.items()}
+for w in writers.values():
+    w.writerow(['time_s', 'x', 'y', 'vx'])
+while reader.has_next():
+    topic, data, t_ns = reader.read_next()
+    if topic in writers:
+        m = deserialize_message(data, get_message(types[topic]))
+        p, v = m.pose.pose.position, m.twist.twist.linear
+        writers[topic].writerow([t_ns * 1e-9, p.x, p.y, v.x])
+for f in files.values():
+    f.close()
+```
+
+Usage: `python3 scripts/bag_to_csv.py data/bags/challenge2_run01 /ego/odom /opp1/odom /opp2/odom /opp3/odom`
+
+The CSV files are then used to plot trajectories, speeds, and the EGO–OPP distance over time.
+
+## 10. Testing and Results
+
+
+## 10.1. Experimental Evidence
+
+The following evidence should be included in the repository:
+Ego picture
+<img width="610" height="290" alt="Screenshot from 2026-12-07 03-37-30" src="https://github.com/user-attachments/assets/93afea35-b1e5-4b66-adda-5ba126d6997f" />
+Opp
+<img width="606" height="289" alt="Screenshot from 2026-12-07 03-38-07" src="https://github.com/user-attachments/assets/7273c178-459c-4084-a54d-e01f34035bd1" />
+<img width="605" height="282" alt="Screenshot from 2026-12-07 03-38-31" src="https://github.com/user-attachments/assets/4fb54137-bcdd-45bb-b0e8-4656575988e4" />
+<img width="607" height="285" alt="Screenshot from 2026-12-07 03-38-18" src="https://github.com/user-attachments/assets/7a1eaf04-09c3-42ce-bf9e-2f905ffbbe61" />
+
+Video: (https://youtu.be/2C4cpDuolls?si=H8d5fuBw8XK_HJVu)
+- CSV files link : https://drive.google.com/drive/folders/1epVBUELibzTPSohq_N1vT33Jg6VcJ6Cp?usp=drive_link
+
+
