@@ -70,6 +70,42 @@ Initial layout (front to back, 5 m between neighbouring cars):
 | `my_pkg/collision_guard` | Computes TTC and overrides the drive command if needed |
 | `my_pkg/controller` | Path tracking (`<pure pursuit / Stanley>`) |
 | `my_pkg/lap_counter` | Counts laps by crossing the start line |
+## 3.1. Project Structure
+
+The repository is organized to separate controller implementations, launch scripts, recorded data, and evaluation results.
+
+```text
+F1TENTH-Challenge-2/
+│
+├── README.md
+│
+├── controllers/
+│   ├── ego_controller.py
+│   └── opp_controller.py
+│
+├── launch/
+│   └── run_all_cars.sh
+│
+├── scripts/
+│   ├── bag_to_csv.py
+│   └── check_start_gap.py
+│
+├── config/
+│   ├── params.yaml
+│   └── start_poses.yaml
+│
+├── data/
+│   └── bags/
+│
+├── results/
+│   ├── plots/
+│   └── logs/
+│
+└── docs/
+    ├── system_architecture.md
+    └── demo/
+```
+
 
 ## 4. Multi-Car Communication
 
@@ -123,6 +159,55 @@ Parameters (`config/params.yaml`):
 | `d_follow` | `<2.5>` m | Distance to start considering an overtake |
 | `offset` | `<0.6>` m | Lateral shift during overtaking |
 | `d_clear` | `<1.5>` m | Gap needed before merging back |
+## 5.1. EGO Priority and Overtaking Strategy
+
+The EGO vehicle is the primary vehicle responsible for completing the overtaking challenge.
+
+The control strategy should prioritize the EGO vehicle when it encounters an obstacle at the same time as an opponent vehicle.
+
+The intended priority policy is:
+
+1. EGO maintains its autonomous navigation and overtaking objective.
+2. Opponent vehicles should avoid interfering with the EGO vehicle's overtaking trajectory.
+3. EGO evaluates the available driving space before selecting an overtaking direction.
+4. If the selected side becomes unsafe, EGO reduces speed or postpones the overtaking maneuver.
+5. After passing an opponent, EGO returns smoothly to its normal racing trajectory.
+
+This priority policy is intended to reduce unnecessary conflicts between vehicles while maintaining safe navigation.
+
+## 5.2. Multi-Vehicle Control
+
+The simulator contains four vehicles:
+
+| Vehicle | Role | Responsibility |
+|---|---|---|
+| EGO | Main vehicle | Autonomous overtaking and lap completion |
+| OPP1 | Opponent | Maintains its racing trajectory |
+| OPP2 | Opponent | Maintains its racing trajectory |
+| OPP3 | Opponent | Maintains its racing trajectory |
+
+Each vehicle must receive the correct control commands.
+
+The controller configuration must ensure that:
+
+- The EGO controller publishes commands only to the EGO vehicle.
+- Each OPP controller publishes commands only to its assigned vehicle.
+- Sensor data is associated with the correct vehicle.
+- No two controllers unintentionally publish commands to the same drive topic.
+
+## 5.3. Safety and Recovery Behaviour
+
+Safe navigation is essential throughout the 10-lap challenge.
+
+The EGO controller should consider:
+
+- Front obstacle distance.
+- Available free space on both sides.
+- Relative position of opponent vehicles.
+- Safe overtaking and merging conditions.
+- Speed reduction when the available driving space becomes insufficient.
+
+If an overtaking maneuver cannot be completed safely, the controller should prioritize maintaining a safe driving condition rather than forcing the maneuver.
 
 ## 6. Collision Avoidance
 
@@ -174,6 +259,22 @@ ros2 topic echo /ego/collision
 ```
 
 The run ends automatically when `/ego/lap_count` reaches `10`.
+
+## 8.1. Execution Workflow
+
+The recommended execution workflow is:
+
+1. Build and source the ROS 2 workspace.
+2. Launch the F1TENTH simulator.
+3. Verify that all four vehicles are spawned correctly.
+4. Check the ROS 2 topics for each vehicle.
+5. Start the opponent controllers.
+6. Start the EGO controller.
+7. Monitor vehicle movement and overtaking behaviour.
+8. Record the simulation using ROS 2 Bag.
+9. Convert recorded data into CSV files.
+10. Evaluate the final racing performance.
+
 
 ## 9. ROS 2 Bag Recording and CSV Conversion
 
@@ -238,6 +339,52 @@ Add to `docs/`:
 - Plot of `min_distance` over time (must stay above the collision threshold).
 - Short demo video / GIF of an overtaking sequence.
 - Links to the full rosbags (see `data/README.md`).
+## 10.1. Performance Metrics
 
-## Authors and License
-`<Team name / members>` · MIT License
+The following metrics should be used to evaluate the system:
+
+| Metric | Description | Target |
+|---|---|---|
+| Lap completion | Number of completed EGO laps | 10 |
+| Overtaking count | Number of opponents passed | 3 |
+| Collision count | Number of collisions | 0 |
+| Initial spacing | Distance between consecutive cars | 5 m |
+| Average lap time | Average time required per lap | Record actual value |
+| Minimum separation | Minimum measured distance between vehicles | Record actual value |
+| Controller stability | Ability to maintain stable navigation | No uncontrolled behaviour |
+
+## 10.2. Known Limitations
+
+The system may be affected by:
+
+- LiDAR measurement noise.
+- Delayed sensor information.
+- Limited free space during overtaking.
+- Sudden changes in opponent trajectories.
+- ROS 2 topic configuration errors.
+- Controller conflicts between vehicles.
+
+These limitations should be considered when tuning the controller and evaluating the final results.
+
+## 10.3. Future Improvements
+
+Potential improvements include:
+
+- More accurate relative-position and velocity estimation.
+- Adaptive overtaking-side selection.
+- Improved speed control during overtaking.
+- Better coordination between EGO and OPP vehicles.
+- More robust obstacle detection.
+- Automated performance analysis from ROS 2 Bag data.
+
+## 10.4. Experimental Evidence
+
+The following evidence should be included in the repository:
+
+- Screenshot of the simulator showing all four vehicles.
+- Screenshot or video showing EGO overtaking all three OPP vehicles.
+- Lap completion log showing 10 consecutive laps.
+- CSV files containing vehicle odometry.
+- Trajectory plots for all four vehicles.
+- Evidence confirming zero collisions.
+
