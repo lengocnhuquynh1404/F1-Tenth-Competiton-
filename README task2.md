@@ -448,6 +448,7 @@ The CSV files are then used to plot trajectories, speeds, and the EGO–OPP dist
 ## 10.1. Experimental Evidence
 
 The following evidence should be included in the repository:
+
 Ego picture
 <img width="610" height="290" alt="Screenshot from 2026-12-07 03-37-30" src="https://github.com/user-attachments/assets/93afea35-b1e5-4b66-adda-5ba126d6997f" />
 
